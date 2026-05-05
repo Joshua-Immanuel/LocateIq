@@ -9,7 +9,7 @@ whatever else you have lying around with Bluetooth on.
 
 ![dashboard at desk](img/desk.png)
 
----
+--- 
 
 ## What it does
 
@@ -223,7 +223,6 @@ Open `server.py`, top of the file:
   the Mac itself, you'll need to re-train.
 
 ## What it is
-
 A weekend's worth of code that turns three random Bluetooth devices
 in your home into a working indoor positioning system, using maths
 that mostly fits on a napkin. Pretty fun.
