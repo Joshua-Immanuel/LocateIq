@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TPS · live</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Major+Mono+Display&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-0: #0a0e0c;
+    --bg-1: #0f1513;
+    --bg-2: #161e1b;
+    --line: #1f2a26;
+    --line-2: #2a3833;
+    --ink: #d8e6df;
+    --ink-dim: #6b7a74;
+    --ink-faint: #3a4642;
+    --signal: #6dffa8;
+    --signal-dim: #2d8a5a;
+    --warn: #ffd66b;
+    --danger: #ff5e7e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background:
+      radial-gradient(circle at 20% 0%, rgba(109,255,168,0.05), transparent 50%),
+      radial-gradient(circle at 100% 100%, rgba(109,255,168,0.03), transparent 60%),
+      var(--bg-0);
+    color: var(--ink);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background: repeating-linear-gradient(0deg, transparent 0 3px, rgba(255,255,255,0.012) 3px 4px);
+  }
+  .wrap { position: relative; z-index: 2; max-width: 1400px; margin: 0 auto; padding: 32px 28px 60px; }
+
+  /* ---- header ---- */
+  header {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 28px;
+    flex-wrap: wrap; gap: 16px;
+  }
+  .logo { font-family: 'Major Mono Display', monospace; font-size: 28px; letter-spacing: 0.15em; }
+  .logo .dot { color: var(--signal); animation: blink 1.6s infinite; }
+  @keyframes blink { 0%,60%{opacity:1} 65%,100%{opacity:.25} }
+  .tagline { color: var(--ink-dim); font-size: 11px; letter-spacing: 0.25em; text-transform: uppercase; margin-top: 4px; }
+  .meta { display: flex; gap: 24px; font-size: 11px; color: var(--ink-dim); letter-spacing: 0.15em; text-transform: uppercase; align-items: center; }
+  .meta .v { color: var(--ink); font-weight: 500; }
+  .conn { display: inline-flex; align-items: center; gap: 8px; }
+  .conn .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 12px var(--signal); animation: pulse 1.4s infinite; }
+  .conn.off .pulse { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.4);opacity:.4} }
+
+  /* ---- LOCATION HERO ---- */
+  .location-hero {
+    background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
+    border: 1px solid var(--signal-dim);
+    border-radius: 6px;
+    padding: 28px 32px;
+    margin-bottom: 28px;
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 28px;
+    position: relative;
+    overflow: hidden;
+  }
+  .location-hero::before, .location-hero::after {
+    content: ""; position: absolute; width: 16px; height: 16px;
+    border: 1px solid var(--signal);
+  }
+  .location-hero::before { top: 8px; left: 8px; border-right: 0; border-bottom: 0; }
+  .location-hero::after  { bottom: 8px; right: 8px; border-left: 0; border-top: 0; }
+
+  .loc-label { font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 12px; }
+  .loc-value {
+    font-family: 'Major Mono Display', monospace;
+    font-size: 56px; letter-spacing: 0.04em; line-height: 1; color: var(--signal);
+    text-shadow: 0 0 24px rgba(109,255,168,0.3);
+    word-break: break-word;
+  }
+  .loc-value.untrained { color: var(--ink-dim); text-shadow: none; font-size: 32px; }
+  .loc-value.uncertain { color: var(--warn); text-shadow: 0 0 18px rgba(255,214,107,0.25); }
+  .loc-meta { color: var(--ink-dim); font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; margin-top: 14px; }
+  .loc-meta .v { color: var(--ink); font-weight: 500; }
+
+  /* train panel inside the hero */
+  .train {
+    border-left: 1px solid var(--line-2);
+    padding-left: 28px;
+  }
+  .train h3 { font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 12px; font-weight: 400; }
+  .train-form { display: flex; gap: 8px; margin-bottom: 16px; }
+  .train-input {
+    flex: 1; min-width: 0;
+    background: var(--bg-0); border: 1px solid var(--line-2); border-radius: 3px;
+    padding: 10px 12px;
+    font-family: 'JetBrains Mono', monospace; font-size: 14px;
+    color: var(--ink); letter-spacing: 0.05em;
+  }
+  .train-input:focus { outline: none; border-color: var(--signal-dim); }
+  .train-input::placeholder { color: var(--ink-faint); }
+  .train-btn {
+    background: var(--signal); color: var(--bg-0);
+    border: 0; border-radius: 3px;
+    padding: 10px 18px;
+    font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 12px;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    cursor: pointer; transition: background .2s, transform .1s;
+  }
+  .train-btn:hover:not(:disabled) { background: #8effbe; }
+  .train-btn:active:not(:disabled) { transform: translateY(1px); }
+  .train-btn:disabled { background: var(--ink-faint); color: var(--bg-2); cursor: not-allowed; }
+
+  .capture-bar {
+    height: 4px; background: var(--bg-0); border-radius: 2px; overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .capture-fill {
+    height: 100%; background: linear-gradient(90deg, var(--signal-dim), var(--signal));
+    width: 0; transition: width .3s ease;
+    box-shadow: 0 0 8px var(--signal);
+  }
+  .capture-status { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-dim); min-height: 14px; }
+
+  .labels {
+    margin-top: 16px;
+    display: flex; gap: 6px; flex-wrap: wrap;
+  }
+  .label-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 5px 8px 5px 10px;
+    border: 1px solid var(--line-2); border-radius: 2px; color: var(--ink-dim);
+    background: var(--bg-0);
+  }
+  .label-pill .count { color: var(--ink-faint); }
+  .label-pill.active { border-color: var(--signal); color: var(--signal); }
+  .label-pill .x {
+    cursor: pointer; color: var(--ink-faint); padding: 0 2px;
+    transition: color .15s;
+  }
+  .label-pill .x:hover { color: var(--danger); }
+
+  /* ---- device cards ---- */
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px; }
+
+  .card {
+    background: linear-gradient(180deg, var(--bg-1), var(--bg-2));
+    border: 1px solid var(--line); border-radius: 6px;
+    padding: 20px 22px; position: relative; overflow: hidden;
+    transition: border-color .4s ease;
+  }
+  .card.online { border-color: var(--signal-dim); }
+  .card.offline { opacity: .55; }
+  .card::before, .card::after { content: ""; position: absolute; width: 12px; height: 12px; border: 1px solid var(--ink-faint); }
+  .card::before { top: 6px; left: 6px; border-right: 0; border-bottom: 0; }
+  .card::after  { bottom: 6px; right: 6px; border-left: 0; border-top: 0; }
+  .card.online::before, .card.online::after { border-color: var(--signal); }
+
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; }
+  .device-id { font-size: 10px; color: var(--ink-faint); letter-spacing: 0.2em; text-transform: uppercase; }
+  .device-label { font-size: 18px; font-weight: 500; margin-top: 2px; }
+  .status-tag { font-size: 10px; letter-spacing: 0.25em; text-transform: uppercase; padding: 4px 8px; border-radius: 2px; border: 1px solid var(--line-2); color: var(--ink-dim); }
+  .online .status-tag { color: var(--signal); border-color: var(--signal-dim); }
+  .offline .status-tag { color: var(--danger); border-color: rgba(255,94,126,.3); }
+
+  .room { font-family: 'Major Mono Display', monospace; font-size: 26px; letter-spacing: 0.06em; line-height: 1.1; margin-bottom: 4px; }
+  .offline .room { color: var(--ink-faint); }
+  .room-sub { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 22px; }
+
+  .metrics {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
+    background: var(--line); border: 1px solid var(--line); border-radius: 3px; margin-bottom: 18px;
+  }
+  .metric { background: var(--bg-1); padding: 10px 12px; }
+  .metric-label { font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-faint); }
+  .metric-value { font-size: 18px; font-weight: 500; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .metric-value .unit { font-size: 11px; color: var(--ink-dim); margin-left: 3px; }
+
+  .signal-track {
+    height: 6px; background: var(--bg-0); border: 1px solid var(--line);
+    border-radius: 2px; position: relative; overflow: hidden; margin-bottom: 6px;
+  }
+  .signal-fill {
+    position: absolute; inset: 0 100% 0 0;
+    background: linear-gradient(90deg, var(--signal-dim), var(--signal));
+    transition: right .4s ease; box-shadow: 0 0 8px var(--signal);
+  }
+  .offline .signal-fill { background: var(--ink-faint); box-shadow: none; }
+  .signal-row { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink-faint); letter-spacing: 0.15em; text-transform: uppercase; }
+
+  .spark-wrap { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 12px; }
+  .spark-label { font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 6px; }
+  svg.spark { display: block; width: 100%; height: 50px; }
+  .spark .raw  { stroke: var(--ink-faint); stroke-width: 1; fill: none; opacity: .7; }
+  .spark .filt { stroke: var(--signal); stroke-width: 1.5; fill: none; }
+  .offline .spark .filt { stroke: var(--ink-faint); }
+
+  footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; text-align: center; }
+
+  @media (max-width: 800px) {
+    .location-hero { grid-template-columns: 1fr; }
+    .train { border-left: 0; padding-left: 0; padding-top: 22px; border-top: 1px solid var(--line-2); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="logo">T·P<span class="dot">·</span>S</div>
+      <div class="tagline">terrestrial positioning · ble fingerprinting · local mesh</div>
+    </div>
+    <div class="meta">
+      <span>UPDATES <span class="v" id="scan-count">0</span></span>
+      <span>NODES <span class="v" id="node-count">0</span></span>
+      <span class="conn off" id="conn"><span class="pulse"></span><span id="conn-label">CONNECTING</span></span>
+    </div>
+  </header>
+
+  <!-- ============ LOCATION HERO ============ -->
+  <section class="location-hero">
+    <div>
+      <div class="loc-label">you are at</div>
+      <div class="loc-value untrained" id="loc-value">— no spots trained —</div>
+      <div class="loc-meta">
+        <span>CONFIDENCE <span class="v" id="loc-conf">—</span></span>
+        &nbsp;·&nbsp;
+        <span>SAMPLES <span class="v" id="loc-samples">0</span></span>
+        &nbsp;·&nbsp;
+        <span>VECTOR <span class="v" id="loc-vec">—</span></span>
+      </div>
+    </div>
+
+    <div class="train">
+      <h3>train a spot</h3>
+      <div class="train-form">
+        <input id="train-input" class="train-input" placeholder="e.g. desk, bed, kitchen…" maxlength="32" />
+        <button id="train-btn" class="train-btn">capture</button>
+      </div>
+      <div class="capture-bar"><div class="capture-fill" id="capture-fill"></div></div>
+      <div class="capture-status" id="capture-status">stand at the spot, type a name, hit capture</div>
+      <div class="labels" id="labels"></div>
+    </div>
+  </section>
+
+  <!-- ============ DEVICE CARDS ============ -->
+  <main>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <footer>kalman-filtered RSSI · log-distance path-loss · k-NN fingerprinting</footer>
+</div>
+
+<script>
+(() => {
+  const HISTORY_LEN = 60;
+  const $ = s => document.querySelector(s);
+  const grid = $('#grid');
+
+  const state = {
+    devices: new Map(),
+    history: new Map(),
+    updateCount: 0,
+    backoff: 1000,
+    location: null,
+    minConf: 0.5,
+    labels: [],
+    labelCounts: {},
+    capture: null,
+  };
+
+  const rssiPct = r => r == null ? 0 : Math.max(0, Math.min(100, ((r + 100) / 60) * 100));
+
+  function fmtAge(ts) {
+    if (!ts) return '—';
+    const s = Math.max(0, Math.floor(Date.now()/1000 - ts));
+    if (s < 2) return 'now';
+    if (s < 60) return s + 's ago';
+    if (s < 3600) return Math.floor(s/60) + 'm ago';
+    return Math.floor(s/3600) + 'h ago';
+  }
+
+  function sparkPath(values, w, h, accessor) {
+    const pts = values.map(accessor).filter(v => v != null);
+    if (pts.length < 2) return '';
+    const min = Math.min(...pts), max = Math.max(...pts);
+    const range = (max - min) || 1;
+    const step = w / (values.length - 1);
+    let d = ''; let i = 0;
+    for (const p of values) {
+      const v = accessor(p); const x = i * step; i++;
+      if (v == null) continue;
+      const y = h - ((v - min) / range) * h;
+      d += (d ? ' L ' : 'M ') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    return d;
+  }
+
+  // ----- device cards -----
+  function renderCard(d) {
+    const hist = state.history.get(d.id) || [];
+    const pct = rssiPct(d.filt);
+    const cls = d.online ? 'online' : 'offline';
+    const status = d.online ? 'TRACKING' : 'NO SIGNAL';
+    const rawPath  = sparkPath(hist, 280, 50, p => p.raw);
+    const filtPath = sparkPath(hist, 280, 50, p => p.filt);
+
+    return `
+      <article class="card ${cls}">
+        <div class="card-head">
+          <div>
+            <div class="device-id">${d.id}</div>
+            <div class="device-label">${d.label}</div>
+          </div>
+          <div class="status-tag">${status}</div>
+        </div>
+        <div class="room">${d.room || '—'}</div>
+        <div class="room-sub">zone · last seen ${fmtAge(d.last_seen)}</div>
+        <div class="metrics">
+          <div class="metric"><div class="metric-label">distance</div><div class="metric-value">${d.dist != null ? d.dist.toFixed(2) : '—'}<span class="unit">m</span></div></div>
+          <div class="metric"><div class="metric-label">filtered</div><div class="metric-value">${d.filt != null ? d.filt.toFixed(1) : '—'}<span class="unit">dBm</span></div></div>
+          <div class="metric"><div class="metric-label">samples</div><div class="metric-value">${d.samples ?? 0}</div></div>
+        </div>
+        <div class="signal-track"><div class="signal-fill" style="right: ${100 - pct}%"></div></div>
+        <div class="signal-row">
+          <span>−100</span>
+          <span>${d.raw != null ? `raw ${d.raw.toFixed(0)} dBm` : 'awaiting'}</span>
+          <span>−40</span>
+        </div>
+        <div class="spark-wrap">
+          <div class="spark-label">rssi · raw vs kalman · last ${HISTORY_LEN}</div>
+          <svg class="spark" viewBox="0 0 280 50" preserveAspectRatio="none">
+            <path class="raw"  d="${rawPath}" />
+            <path class="filt" d="${filtPath}" />
+          </svg>
+        </div>
+      </article>
+    `;
+  }
+
+  function rerenderCards() {
+    const devices = [...state.devices.values()];
+    grid.innerHTML = devices.map(renderCard).join('') ||
+      '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--ink-dim)">awaiting telemetry…</div>';
+    $('#node-count').textContent = devices.length;
+  }
+
+  // ----- location hero -----
+  function renderLocation() {
+    const el = $('#loc-value');
+    const confEl = $('#loc-conf');
+    const samplesEl = $('#loc-samples');
+    const vecEl = $('#loc-vec');
+
+    if (!state.location) {
+      el.className = 'loc-value untrained';
+      el.textContent = state.labels.length === 0 ? '— no spots trained —' : '— need more samples —';
+      confEl.textContent = '—';
+      samplesEl.textContent = Object.values(state.labelCounts).reduce((a,b) => a+b, 0);
+      vecEl.textContent = '—';
+      return;
+    }
+
+    const { result, vector, min_confidence } = state.location;
+    const total = Object.values(state.labelCounts).reduce((a,b) => a+b, 0);
+    samplesEl.textContent = total;
+
+    const vecStr = Object.entries(vector || {})
+      .map(([k,v]) => `${k.slice(0,3)}=${v == null ? '—' : v}`)
+      .join(' · ');
+    vecEl.textContent = vecStr || '—';
+
+    if (!result) {
+      el.className = 'loc-value untrained';
+      el.textContent = state.labels.length === 0 ? '— no spots trained —' : '— gathering signal —';
+      confEl.textContent = '—';
+      return;
+    }
+
+    confEl.textContent = (result.confidence * 100).toFixed(0) + '%';
+
+    if (result.confidence < min_confidence) {
+      el.className = 'loc-value uncertain';
+      el.textContent = `~ ${result.label.toUpperCase()} ?`;
+    } else {
+      el.className = 'loc-value';
+      el.textContent = result.label.toUpperCase();
+    }
+  }
+
+  function renderLabels() {
+    const el = $('#labels');
+    if (!state.labels.length) {
+      el.innerHTML = '<span style="font-size:10px;color:var(--ink-faint);letter-spacing:0.15em;text-transform:uppercase">no spots trained yet</span>';
+      return;
+    }
+    const activeLabel = state.location?.result?.confidence >= state.minConf
+      ? state.location.result.label
+      : null;
+    el.innerHTML = state.labels.map(lab => {
+      const isActive = lab === activeLabel;
+      return `
+        <span class="label-pill ${isActive ? 'active' : ''}">
+          ${lab}
+          <span class="count">×${state.labelCounts[lab] || 0}</span>
+          <span class="x" data-label="${lab}" title="delete">✕</span>
+        </span>
+      `;
+    }).join('');
+
+    el.querySelectorAll('.x').forEach(node => {
+      node.addEventListener('click', async (e) => {
+        const lab = e.target.dataset.label;
+        if (!confirm(`Delete all samples for "${lab}"?`)) return;
+        await fetch('/api/fingerprints/' + encodeURIComponent(lab), { method: 'DELETE' });
+      });
+    });
+  }
+
+  // ----- capture flow -----
+  function renderCapture() {
+    const fill = $('#capture-fill');
+    const status = $('#capture-status');
+    const btn = $('#train-btn');
+    const input = $('#train-input');
+
+    if (!state.capture || !state.capture.active) {
+      fill.style.width = state.capture?.completed ? '100%' : '0';
+      btn.disabled = false;
+      input.disabled = false;
+      if (state.capture?.completed) {
+        status.textContent = `captured ${state.capture.samples_collected} samples for "${state.capture.label}"`;
+        setTimeout(() => {
+          if (!state.capture?.active) {
+            status.textContent = 'stand at the spot, type a name, hit capture';
+            $('#capture-fill').style.width = '0';
+          }
+        }, 4000);
+      }
+      return;
+    }
+
+    const c = state.capture;
+    fill.style.width = (c.progress * 100) + '%';
+    status.textContent = `capturing "${c.label}" · ${c.samples_collected} samples · ${c.elapsed.toFixed(1)}s / ${c.duration}s`;
+    btn.disabled = true;
+    input.disabled = true;
+  }
+
+  async function startCapture() {
+    const label = $('#train-input').value.trim();
+    if (!label) {
+      $('#capture-status').textContent = '! type a name first';
+      return;
+    }
+    try {
+      const r = await fetch('/api/fingerprints/capture', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label }),
+      });
+      if (!r.ok) {
+        const e = await r.json();
+        $('#capture-status').textContent = '! ' + (e.detail || 'capture failed');
+      } else {
+        $('#train-input').value = '';
+      }
+    } catch (e) {
+      $('#capture-status').textContent = '! network error';
+    }
+  }
+
+  // ----- ws -----
+  function ingest(d) {
+    state.devices.set(d.id, d);
+    if (d.raw != null || d.filt != null) {
+      let arr = state.history.get(d.id);
+      if (!arr) { arr = []; state.history.set(d.id, arr); }
+      arr.push({ raw: d.raw, filt: d.filt });
+      if (arr.length > HISTORY_LEN) arr.shift();
+    }
+    state.updateCount++;
+    $('#scan-count').textContent = state.updateCount;
+  }
+
+  function setConn(ok) {
+    $('#conn').classList.toggle('off', !ok);
+    $('#conn-label').textContent = ok ? 'LIVE' : 'RECONNECTING';
+  }
+
+  function connect() {
+    const url = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws';
+    const ws = new WebSocket(url);
+    ws.onopen = () => { setConn(true); state.backoff = 1000; };
+    ws.onclose = () => { setConn(false); setTimeout(connect, state.backoff); state.backoff = Math.min(state.backoff * 2, 15000); };
+    ws.onerror = () => ws.close();
+    ws.onmessage = ev => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'snapshot') {
+        msg.data.forEach(ingest);
+        rerenderCards();
+      } else if (msg.type === 'update') {
+        ingest(msg.data);
+        rerenderCards();
+      } else if (msg.type === 'location') {
+        state.location = msg.data;
+        state.minConf = msg.data.min_confidence;
+        state.labels = msg.data.labels_known || [];
+        state.labelCounts = msg.data.label_counts || {};
+        renderLocation();
+        renderLabels();
+      } else if (msg.type === 'fingerprints_meta') {
+        state.labels = msg.data.labels || [];
+        state.labelCounts = msg.data.label_counts || {};
+        renderLabels();
+      } else if (msg.type === 'capture') {
+        state.capture = msg.data;
+        if (msg.data.labels_known) state.labels = msg.data.labels_known;
+        if (msg.data.label_counts) state.labelCounts = msg.data.label_counts;
+        renderCapture();
+        renderLabels();
+      }
+    };
+  }
+
+  // events
+  $('#train-btn').addEventListener('click', startCapture);
+  $('#train-input').addEventListener('keypress', e => { if (e.key === 'Enter') startCapture(); });
+
+  // refresh "last seen" labels every second
+  setInterval(rerenderCards, 1000);
+  rerenderCards();
+  renderLocation();
+  renderLabels();
+  connect();
+})();
+</script>
+</body>
+</html>

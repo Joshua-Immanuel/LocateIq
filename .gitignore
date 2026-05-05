@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+fingerprints.json
+devices.json
+*.log
+.DS_Store
